@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Calculator — Standard · Scientific · String Ops</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#60a5fa;--muted:#94a3b8;--glass:rgba(255,255,255,0.03)}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#071029 0%, #081426 100%);display:flex;align-items:center;justify-content:center;padding:24px;color:#e6eef8}
+    .wrap{width:100%;max-width:980px;display:grid;grid-template-columns:420px 1fr;gap:20px}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 30px rgba(2,6,23,0.6);}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    h1{font-size:18px;margin:0}
+    .modes{display:flex;gap:8px}
+    .mode{padding:6px 10px;border-radius:8px;background:var(--glass);cursor:pointer;color:var(--muted)}
+    .mode.active{background:linear-gradient(90deg, rgba(96,165,250,0.15), rgba(96,165,250,0.06));color:var(--accent);box-shadow:0 4px 12px rgba(96,165,250,0.06)}
+
+    /* calculator layout */
+    .display{height:68px;background:rgba(255,255,255,0.03);border-radius:10px;padding:8px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end}
+    .display .expr{font-size:14px;color:var(--muted);min-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .display .value{font-size:26px;font-weight:600;word-break:break-all}
+    .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+    button.btn{padding:14px;border-radius:10px;border:0;background:rgba(255,255,255,0.04);color:inherit;font-size:16px;cursor:pointer}
+    button.btn.op{background:rgba(96,165,250,0.12);color:var(--accent)}
+    button.btn.wide{grid-column:span 2}
+
+    /* scientific area */
+    .sci{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+    .small{font-size:13px;padding:10px}
+
+    /* right column */
+    .right{display:flex;flex-direction:column;gap:12px}
+    .panel{background:var(--card);padding:16px;border-radius:12px}
+
+    /* string operations */
+    .string-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    input[type="text"], select{width:100%;padding:10px;border-radius:8px;border:0;background:rgba(255,255,255,0.03);color:inherit}
+    .result-box{margin-top:10px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);min-height:46px}
+
+    footer{color:var(--muted);font-size:13px;margin-top:12px;text-align:center}
+
+    @media (max-width:900px){.wrap{grid-template-columns:1fr} .card{order:2}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <h1>Multi-Mode Calculator</h1>
+        <div class="modes">
+          <div id="mode-standard" class="mode active" onclick="switchMode('standard')">Standard</div>
+          <div id="mode-scientific" class="mode" onclick="switchMode('scientific')">Scientific</div>
+          <div id="mode-string" class="mode" onclick="switchMode('string')">String</div>
+        </div>
+      </header>
+
+      <!-- Display -->
+      <div id="calculator-area">
+        <div class="display" id="display">
+          <div class="expr" id="expr"></div>
+          <div class="value" id="value">0</div>
+        </div>
+
+        <!-- keypad (standard) -->
+        <div class="pad" id="standard-pad">
+          <button class="btn" onclick="press('7')">7</button>
+          <button class="btn" onclick="press('8')">8</button>
+          <button class="btn" onclick="press('9')">9</button>
+          <button class="btn op" onclick="press('/')">÷</button>
+
+          <button class="btn" onclick="press('4')">4</button>
+          <button class="btn" onclick="press('5')">5</button>
+          <button class="btn" onclick="press('6')">6</button>
+          <button class="btn op" onclick="press('*')">×</button>
+
+          <button class="btn" onclick="press('1')">1</button>
+          <button class="btn" onclick="press('2')">2</button>
+          <button class="btn" onclick="press('3')">3</button>
+          <button class="btn op" onclick="press('-')">−</button>
+
+          <button class="btn" onclick="press('0')">0</button>
+          <button class="btn" onclick="press('.')">.</button>
+          <button class="btn" onclick="percent()">%</button>
+          <button class="btn op" onclick="press('+')">+</button>
+
+          <button class="btn wide" onclick="backspace()">⌫</button>
+          <button class="btn" onclick="clearAll()">C</button>
+          <button class="btn op wide" onclick="calculate()">=</button>
+        </div>
+
+        <!-- scientific pad (hidden by default) -->
+        <div id="scientific-pad" style="display:none">
+          <div class="sci">
+            <button class="btn small" onclick="applyFunc('sin')">sin</button>
+            <button class="btn small" onclick="applyFunc('cos')">cos</button>
+            <button class="btn small" onclick="applyFunc('tan')">tan</button>
+            <button class="btn small" onclick="applyFunc('asin')">asin</button>
+
+            <button class="btn small" onclick="applyFunc('log')">log</button>
+            <button class="btn small" onclick="applyFunc('ln')">ln</button>
+            <button class="btn small" onclick="applyFunc('sqrt')">√</button>
+            <button class="btn small" onclick="applyFunc('exp')">exp</button>
+
+            <button class="btn small" onclick="applyFunc('pow2')">x²</button>
+            <button class="btn small" onclick="applyFunc('pow')">xʸ</button>
+            <button class="btn small" onclick="applyFunc('pi')">π</button>
+            <button class="btn small" onclick="toggleAngle()">Deg/Rad</button>
+
+            <div style="grid-column:span4;margin-top:6px;display:flex;gap:8px">
+              <input id="sci-manual" type="text" placeholder="type expression e.g. 2+3*4" style="flex:1;padding:10px;border-radius:8px;border:0;background:rgba(255,255,255,0.02);color:inherit" />
+              <button class="btn op" onclick="evalSci()">Eval</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <footer>Tip: Switch to <strong>String</strong> mode for concat, reverse, substring and more.</footer>
+    </div>
+
+    <!-- Right column: String operations + history -->
+    <div class="right">
+      <div class="panel" id="string-panel" style="display:none">
+        <h3 style="margin:0 0 8px 0">String Operations</h3>
+        <div class="string-grid">
+          <div>
+            <label>Input A</label>
+            <input id="strA" type="text" placeholder="Hello" />
+          </div>
+          <div>
+            <label>Input B</label>
+            <input id="strB" type="text" placeholder="World" />
+          </div>
+        </div>
+
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <select id="string-op" style="flex:1">
+            <option value="concat">Concatenate (A + B)</option>
+            <option value="lengthA">Length of A</option>
+            <option value="lengthB">Length of B</option>
+            <option value="reverseA">Reverse A</option>
+            <option value="reverseB">Reverse B</option>
+            <option value="substr">Substring (A[start,len])</option>
+            <option value="indexOf">IndexOf (B in A)</option>
+            <option value="replace">Replace (A: find -> replace with B)</option>
+            <option value="toUpper">A -> UPPERCASE</option>
+            <option value="toLower">A -> lowercase</option>
+            <option value="split">Split A by B (JSON array)</option>
+          </select>
+          <button class="btn op" onclick="runStringOp()">Run</button>
+        </div>
+
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <input id="substr-start" type="text" placeholder="start (for substr)" />
+          <input id="substr-len" type="text" placeholder="length (for substr)" />
+        </div>
+
+        <div class="result-box" id="string-result">Result will appear here</div>
+      </div>
+
+      <div class="panel" id="history-panel">
+        <h3 style="margin:0 0 8px 0">History</h3>
+        <div id="history-list" style="max-height:360px;overflow:auto"></div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn" onclick="clearHistory()">Clear History</button>
+          <button class="btn" onclick="exportHistory()">Export</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let expr = '';
+    let angleInDeg = true;
+    const history = [];
+
+    // Mode switching
+    function switchMode(mode){
+      document.querySelectorAll('.mode').forEach(m=>m.classList.remove('active'));
+      document.getElementById('mode-'+mode).classList.add('active');
+      // show/hide pad areas
+      if(mode==='standard'){
+        document.getElementById('standard-pad').style.display='grid';
+        document.getElementById('scientific-pad').style.display='none';
+        document.getElementById('string-panel').style.display='none';
+      }else if(mode==='scientific'){
+        document.getElementById('standard-pad').style.display='grid';
+        document.getElementById('scientific-pad').style.display='block';
+        document.getElementById('string-panel').style.display='none';
+      }else{
+        document.getElementById('standard-pad').style.display='grid';
+        document.getElementById('scientific-pad').style.display='none';
+        document.getElementById('string-panel').style.display='block';
+      }
+      renderDisplay();
+    }
+
+    function renderDisplay(){
+      document.getElementById('expr').textContent = expr;
+      document.getElementById('value').textContent = expr || '0';
+    }
+
+    function press(ch){
+      // append character
+      expr += ch;
+      renderDisplay();
+    }
+
+    function backspace(){
+      expr = expr.slice(0,-1);
+      renderDisplay();
+    }
+
+    function clearAll(){ expr=''; renderDisplay(); }
+
+    function percent(){
+      // convert last number to percent
+      try{
+        // naive: evaluate expression then divide last number by 100
+        calculate(true);
+      }catch(e){alert('Invalid percent operation')}
+    }
+
+    // Safe eval for arithmetic expressions. Allows digits, operators, parentheses, decimal point and **
+    function safeEval(e){
+      if(!e) return 0;
+      // replace unicode division/multiply signs
+      e = e.replace(/÷/g, '/').replace(/×/g, '*').replace(/−/g,'-');
+      // map ^ to **
+      e = e.replace(/\^/g,'**');
+      // block any characters except allowed ones
+      if(/[^0-9+\-*/().%\s,eE\\*]/.test(e)){
+        // allow Math functions in scientific evals later, but for base safeEval reject
+        throw new Error('Invalid characters in expression');
+      }
+      // Use Function to evaluate
+      // eslint-disable-next-line no-new-func
+      return Function('return ('+e+')')();
+    }
+
+    function calculate(percentOnly=false){
+      try{
+        // if percentOnly: divide current evaluated value by 100
+        let val = safeEval(expr||'0');
+        if(percentOnly) val = val/100;
+        const record = expr + ' = ' + val;
+        addHistory(record);
+        expr = String(val);
+        renderDisplay();
+      }catch(err){alert('Error evaluating: '+err.message)}
+    }
+
+    function addHistory(item){
+      history.unshift(item);
+      const el = document.getElementById('history-list');
+      const node = document.createElement('div');
+      node.style.padding='6px'; node.style.borderBottom='1px solid rgba(255,255,255,0.02)';
+      node.textContent = item;
+      el.prepend(node);
+    }
+    function clearHistory(){ history.length=0; document.getElementById('history-list').innerHTML=''; }
+    function exportHistory(){
+      const blob = new Blob([history.join('\n')],{type:'text/plain'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download='calc_history.txt'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // Scientific functions
+    function toggleAngle(){ angleInDeg = !angleInDeg; alert('Angle mode: ' + (angleInDeg? 'Degrees' : 'Radians')); }
+
+    function applyFunc(name){
+      try{
+        let curr = expr || '0';
+        let val = safeEval(curr);
+        let res;
+        const toRad = x => x * Math.PI / 180;
+        switch(name){
+          case 'sin': res = Math.sin(angleInDeg? toRad(val): val); break;
+          case 'cos': res = Math.cos(angleInDeg? toRad(val): val); break;
+          case 'tan': res = Math.tan(angleInDeg? toRad(val): val); break;
+          case 'asin': res = angleInDeg? (Math.asin(val)*180/Math.PI) : Math.asin(val); break;
+          case 'log': res = Math.log10(val); break;
+          case 'ln': res = Math.log(val); break;
+          case 'sqrt': res = Math.sqrt(val); break;
+          case 'exp': res = Math.exp(val); break;
+          case 'pow2': res = Math.pow(val,2); break;
+          case 'pow': // x^y: prompt for y
+            const y = prompt('Enter exponent y (x^y):','2');
+            res = Math.pow(val, Number(y)); break;
+          case 'pi': res = Math.PI; break;
+          default: res = val; break;
+        }
+        addHistory(name + '(' + curr + ') = ' + res);
+        expr = String(res);
+        renderDisplay();
+      }catch(e){alert('Error in function: '+e.message)}
+    }
+
+    function evalSci(){
+      const manual = document.getElementById('sci-manual').value;
+      // allow Math. functions and numbers; we'll create a safe wrapper exposing Math functions
+      try{
+        // whitelist characters but allow letters to permit Math
+        if(/[^0-9+\-*/().,%\s^eE\w]/.test(manual)) throw new Error('Invalid characters');
+        // replace ^ with **
+        const exp = manual.replace(/\^/g,'**');
+        // Build a sandboxed Function with Math in scope
+        const fn = Function('Math','return ('+exp+')');
+        const result = fn(Math);
+        addHistory(manual+' = '+result);
+        expr = String(result);
+        renderDisplay();
+      }catch(e){alert('Could not evaluate expression: '+e.message)}
+    }
+
+    // String operations
+    function runStringOp(){
+      const A = document.getElementById('strA').value || '';
+      const B = document.getElementById('strB').value || '';
+      const op = document.getElementById('string-op').value;
+      const start = parseInt(document.getElementById('substr-start').value);
+      const len = parseInt(document.getElementById('substr-len').value);
+      let res = '';
+      try{
+        switch(op){
+          case 'concat': res = A + B; break;
+          case 'lengthA': res = A.length; break;
+          case 'lengthB': res = B.length; break;
+          case 'reverseA': res = A.split('').reverse().join(''); break;
+          case 'reverseB': res = B.split('').reverse().join(''); break;
+          case 'substr':
+            if(isNaN(start)) throw new Error('Enter valid start index');
+            if(isNaN(len)) res = A.substring(start);
+            else res = A.substr(start, len);
+            break;
+          case 'indexOf': res = A.indexOf(B); break;
+          case 'replace': res = A.split(B).join(document.getElementById('substr-len').value || ''); break;
+          case 'toUpper': res = A.toUpperCase(); break;
+          case 'toLower': res = A.toLowerCase(); break;
+          case 'split': res = JSON.stringify(A.split(B)); break;
+          default: res = 'Unknown op';
+        }
+        document.getElementById('string-result').textContent = String(res);
+        addHistory('STR:' + op + ' -> ' + String(res));
+      }catch(e){alert('String op error: '+e.message)}
+    }
+
+    // init
+    renderDisplay();
+  </script>
+</body>
+</html>
